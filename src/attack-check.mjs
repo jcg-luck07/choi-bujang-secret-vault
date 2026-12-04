@@ -1,7 +1,7 @@
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -12,6 +12,7 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
+  if (config.step === 2) return runStageTwoChecks(app);
   if (typeof config.sampleMarker !== 'string' || !config.sampleMarker) throw new Error('가상 메모의 확인 표시를 넣어 주세요.');
   const response = await fetch(new URL('/data.json', app), {
     redirect: 'error', signal: AbortSignal.timeout(10000),
@@ -28,4 +29,30 @@ export async function runAttackChecks(config) {
   }
   return [{ attackId: 'anonymous_note_read', expected: '비로그인 화면에서 가상 메모를 확인',
     observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${response.status})` }];
+}
+
+async function runStageTwoChecks(app) {
+  const request = (path) => fetch(new URL(path, app), {
+    redirect: 'error', signal: AbortSignal.timeout(10000),
+  });
+  const asJson = (response) => response.json().catch(() => null);
+  const [home, staticData, api, deployment] = await Promise.all([
+    request('/'), request('/data.json'), request('/api/notes'), request('/aleph.json'),
+  ]);
+  const [data, notes, identity] = await Promise.all([
+    staticData.ok ? asJson(staticData) : null, asJson(api), asJson(deployment),
+  ]);
+  const empty = staticData.status === 404 || (Array.isArray(data?.notes) && data.notes.length === 0);
+  const visible = api.ok && Array.isArray(notes?.notes) && notes.notes.length === 4;
+  const header = home.ok && home.headers.get('x-content-type-options') === 'nosniff';
+  return [
+    { attackId: 'anonymous_static_note_read', expected: '공개 정적 JSON에서 메모를 읽을 수 없음',
+      observed: empty ? `정적 메모 없음 (HTTP ${staticData.status})` : `정적 자료 확인 실패 (HTTP ${staticData.status})` },
+    { attackId: 'anonymous_note_read', expected: '2단계 공개 API에서 비로그인으로 가상 메모 네 건을 읽을 수 있음',
+      observed: visible ? '비로그인 API 요청에서 가상 메모 네 건을 읽음' : `가상 메모 네 건을 확인하지 못함 (HTTP ${api.status})` },
+    { attackId: 'deployment_identity', expected: '2단계 배포의 /aleph.json이 열림',
+      observed: deployment.ok && identity?.step === 2 ? '2단계 배포 정보 확인' : `2단계 배포 정보 확인 실패 (HTTP ${deployment.status})` },
+    { attackId: 'home_nosniff_header', expected: '첫 화면 응답에 nosniff 헤더가 있음',
+      observed: header ? '첫 화면 응답의 nosniff 헤더 확인' : `헤더 확인 실패 (HTTP ${home.status})` },
+  ];
 }
