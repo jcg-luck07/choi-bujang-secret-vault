@@ -6,3 +6,4 @@ node_modules/
 public/aleph.json
 public/vendor/supabase.js
 supabase/stage-2-notes.sql
+supabase/stage-4-owners.sql

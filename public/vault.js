@@ -72,7 +72,9 @@ async function loadNotes(message) {
     const notes = await request();
     if (version !== loadVersion || !session) return;
     list.replaceChildren(...notes.map(noteCard));
-    status.textContent = message ?? `가상 메모 ${notes.length}건을 불러왔습니다.`;
+    status.textContent = message ?? (notes.length
+      ? `내 메모 ${notes.length}건을 불러왔습니다.`
+      : '내 메모가 아직 없습니다.');
   } catch (error) {
     if (version === loadVersion && session) status.textContent = error.message;
   }

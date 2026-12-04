@@ -56,7 +56,7 @@ export default async function handler(request, response) {
     const signal = AbortSignal.timeout(5000);
     if (!id && request.method === 'GET') {
       const { data, error } = await table.select(columns)
-        .or(`owner_id.eq.${actor.userId},owner_id.is.null`).order('id').abortSignal(signal);
+        .eq('owner_id', actor.userId).order('id').abortSignal(signal);
       if (error) throw error;
       return response.status(200).json(data);
     }
@@ -74,18 +74,21 @@ export default async function handler(request, response) {
       return response.status(201).json(data);
     }
 
-    // Stage 3 verifies identity. Stage 4 adds ownership checks for individual notes.
     let query;
     if (request.method === 'PUT') {
       const fields = noteFields(request.body);
       if (!fields) return response.status(400).json({ error: 'INVALID_NOTE' });
-      query = table.update(fields).eq('note_id', id).select(columns);
+      if (Object.hasOwn(request.body, 'owner_id')) {
+        return response.status(400).json({ error: 'OWNER_CHANGE_NOT_ALLOWED' });
+      }
+      query = table.update(fields).select(columns);
     } else if (request.method === 'DELETE') {
-      query = table.delete().eq('note_id', id).select('note_id');
+      query = table.delete().select('note_id');
     } else {
-      query = table.select(columns).eq('note_id', id);
+      query = table.select(columns);
     }
-    const { data, error } = await query.maybeSingle().abortSignal(signal);
+    const { data, error } = await query.eq('note_id', id).eq('owner_id', actor.userId)
+      .maybeSingle().abortSignal(signal);
     if (error) throw error;
     if (!data) return response.status(404).json({ error: 'NOTE_NOT_FOUND' });
     if (request.method === 'DELETE') return response.status(204).end();

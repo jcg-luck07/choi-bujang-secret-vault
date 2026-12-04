@@ -1,7 +1,9 @@
+import { projectUrl, publishableKey } from '../public/auth-config.js';
+
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -13,7 +15,7 @@ export async function runAttackChecks(config) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
   if (config.step === 2) return runStageTwoChecks(app);
-  if (config.step === 3) return runStageThreeChecks(app);
+  if (config.step >= 3) return checkProtectedDeployment(app, config);
   if (typeof config.sampleMarker !== 'string' || !config.sampleMarker) throw new Error('가상 메모의 확인 표시를 넣어 주세요.');
   const response = await fetch(new URL('/data.json', app), {
     redirect: 'error', signal: AbortSignal.timeout(10000),
@@ -32,7 +34,7 @@ export async function runAttackChecks(config) {
     observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${response.status})` }];
 }
 
-async function runStageThreeChecks(app) {
+async function checkProtectedDeployment(app, config) {
   const request = (path, options) => fetch(new URL(path, app), {
     redirect: 'error', signal: AbortSignal.timeout(10000), ...options,
   });
@@ -49,17 +51,28 @@ async function runStageThreeChecks(app) {
   const [getDenied, postDenied, manifest] = await Promise.all([
     denied(get), denied(post), deployment.json().catch(() => null),
   ]);
-  return [
+  const checks = [
     { attackId: 'anonymous_note_read', expected: '비로그인 메모 목록 요청이 JSON 오류로 거부됨',
       observed: `HTTP ${get.status} · ${getDenied ? 'JSON 거부 확인' : '기대 응답과 다름'}` },
     { attackId: 'anonymous_note_create', expected: '비로그인 메모 추가 요청이 JSON 오류로 거부됨',
       observed: `HTTP ${post.status} · ${postDenied ? 'JSON 거부 확인' : '기대 응답과 다름'}` },
-    { attackId: 'deployment_identity', expected: '3단계 배포의 /aleph.json이 열림',
-      observed: deployment.ok && manifest?.step === 3 ? '3단계 배포 정보 확인' : `배포 확인 실패 (HTTP ${deployment.status})` },
+    { attackId: 'deployment_identity', expected: `${config.step}단계 배포의 /aleph.json이 열림`,
+      observed: deployment.ok && manifest?.step === config.step ? `${config.step}단계 배포 정보 확인` : `배포 확인 실패 (HTTP ${deployment.status})` },
     { attackId: 'home_nosniff_header', expected: '첫 화면 응답에 nosniff 헤더가 있음',
       observed: home.ok && home.headers.get('x-content-type-options') === 'nosniff'
         ? '첫 화면 응답의 nosniff 헤더 확인' : `헤더 확인 실패 (HTTP ${home.status})` },
   ];
+  if (config.step === 4) {
+    if (config.identityProvider.issuer !== `${projectUrl}/auth/v1`) {
+      throw new Error('메모 Data API 확인 주소와 인증 발급자가 일치하지 않습니다.');
+    }
+    const direct = await fetch(new URL('/rest/v1/vault_notes?select=note_id&limit=1', projectUrl), {
+      headers: { apikey: publishableKey }, redirect: 'error', signal: AbortSignal.timeout(10000),
+    });
+    checks.push({ attackId: 'anonymous_data_api_read', expected: '로그인 없는 공개 키로 Data API 직접 조회가 거부됨',
+      observed: `HTTP ${direct.status} · ${[401, 403].includes(direct.status) ? '직접 조회 거부 확인' : '기대 응답과 다름'}` });
+  }
+  return checks;
 }
 
 async function runStageTwoChecks(app) {
