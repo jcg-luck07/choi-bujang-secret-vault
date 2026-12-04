@@ -20,6 +20,12 @@ if (config.step === 1) {
 } else {
   await rm(publicData, { force: true });
 }
+if (config.step >= 3) {
+  const vendor = resolve(publicDirectory, 'vendor');
+  await mkdir(vendor, { recursive: true });
+  await copyFile(resolve(root, 'node_modules', '@supabase', 'supabase-js', 'dist', 'umd', 'supabase.js'),
+    resolve(vendor, 'supabase.js'));
+}
 if (!process.argv.includes('--local')) {
   const identity = deploymentIdentity(process.env, config);
   await writeFile(resolve(publicDirectory, 'aleph.json'),

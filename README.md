@@ -1,22 +1,24 @@
-# BYTE BACK 방어전 · 2단계 자료실
+# BYTE BACK 방어전 · 3단계 자료실
 
-1단계는 화면과 `/data.json`에 가상 메모 네 건을 공개하는 시작 틀이었습니다. 2단계에서는 메모를 학습용 Supabase의 `public.vault_notes` 테이블로 옮기고, 화면에서 Vercel 서버 함수 `/api/notes`를 호출합니다. 메모는 모두 실습용입니다.
+1단계는 가상 메모를 화면과 `/data.json`에 공개했습니다. 2단계는 메모를 Supabase로 옮기고 공개 서버 API로 읽었습니다. 3단계는 Supabase Auth 로그인과 서버 인증을 적용하고, 로그인한 사용자가 메모를 추가·수정·삭제하는 기능을 제공합니다.
 
 ## 실행과 배포
 
-1. 학습용 Supabase의 SQL Editor에서 `supabase/stage-2-notes.sql`을 실행합니다. 이 파일에는 가상 메모 본문이 있어 작업 폴더에만 둡니다. `owner_id`는 외래 키 없는 UUID 열이며 RLS가 켜집니다. `anon`과 `authenticated`는 테이블을 직접 읽을 권한이 없습니다.
-2. Vercel 프로젝트의 서버 환경변수에 `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 등록하고 배포합니다. 실제 키, 토큰, 학생 자료는 Git과 브라우저 파일, 로그, 제출 묶음에 넣지 않습니다.
-3. `npm run build -- --local`로 정적 파일 빌드를 확인합니다. Vercel 빌드는 시스템 환경변수에서 저장소·커밋·주소를 읽어 `public/aleph.json`을 생성합니다. 화면에서 네 카드를 읽는 동작은 Supabase와 연결된 Vercel 배포에서 확인합니다.
+1. 학습용 Supabase에서 [3단계 SQL](supabase/stage-3-notes.sql)을 적용합니다. 기존 메모의 정렬 순서를 유지한 채 공개 API용 UUID 열을 추가합니다. RLS와 일반 역할의 직접 읽기 제한을 유지합니다.
+2. Supabase Authentication의 Users에서 실습용 계정을 만들고 Email 공급자를 사용합니다. 비밀번호는 공식 입력란에만 넣습니다.
+3. Vercel 서버에는 `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 설정합니다. 브라우저는 공개용 Project URL과 publishable key로 공식 Supabase SDK를 호출합니다. 서버 전용 키는 브라우저, Git, 로그, 제출 묶음에 넣지 않습니다.
+4. `npm ci` 후 `npm run build -- --local`로 정적 빌드를 확인합니다. Vercel 빌드는 `/aleph.json`을 만듭니다. 로그인과 API는 Vercel 배포에서 확인합니다.
 
-## 배포와 공개 범위 확인
+## 요청 규격과 남은 과제
 
-- 최신 Git 커밋에서 로컬 SQL의 메모 본문 네 문장을 하나씩 `git grep -l -F -e "메모 본문" HEAD -- .`로 찾습니다. 성공 조건은 검색된 파일이 없고, GitHub에서 최신 커밋을 열어도 본문이 보이지 않는 것입니다.
-- Vercel 시크릿 창에서 `/`의 소스와 브라우저가 불러온 정적 응답을 같은 네 문장으로 검색합니다. `/data.json`은 404 또는 메모 0건이어야 하고, `/aleph.json`의 단계와 커밋은 배포와 일치해야 합니다. 첫 화면 응답에서 `X-Content-Type-Options: nosniff`를 확인합니다.
-- 화면에 카드 네 건이 보이고 비로그인 `GET /api/notes`에서도 메모가 열립니다. 이 함수는 2단계에서 공개 상태입니다. 실제 자료를 넣기 전에 다음 단계에서 API 접근을 제한해야 합니다.
-- 옛 공개 커밋과 이전 Vercel 배포 주소에 메모가 남을 수 있으므로 과거 노출은 해소되지 않았습니다.
+- `GET /api/notes`는 로그인 사용자의 메모와 기존 공용 실습 메모를 배열로 돌려줍니다.
+- `POST /api/notes`는 제목과 본문을 받아 메모를 추가하고 `{id}`를 돌려줍니다. 요청에 UUID를 넣을 수 있으며, 생략하면 서버가 생성합니다. `owner_id`는 서버가 토큰에서 확인한 사용자 ID를 사용합니다.
+- `GET`, `PUT`, `DELETE /api/notes/:id`는 UUID로 메모 한 건을 다룹니다. 삭제한 메모를 다시 조회하면 404입니다.
+- 서버는 시작 틀의 `src/verify-login.mjs`로 토큰을 검사합니다. 3단계에서는 로그인한 사람의 개별 메모 요청을 소유자로 제한하지 않습니다. 소유자 검사는 4단계에서 적용합니다.
+- 1단계 공개 커밋과 예전 배포에는 당시 자료가 남을 수 있습니다.
 
-## 제출과 다음 단계
+## 확인과 제출
 
-`npm run bundle`은 현재 커밋과 실제 배포 응답을 확인해 `artifacts/submission.json`을 생성합니다. 작업 기록인 `bundle-notes.json`과 제출 JSON은 Git에 넣지 않습니다. 실행 결과는 직접 요청을 보낸 자체 점검이며, 심판 판정은 포털에서 확인합니다.
+시크릿 창에서 로그인 전에는 자료가 표시되지 않고, 비로그인 메모 API는 401과 JSON 오류를 반환해야 합니다. 실습 계정으로 로그인해 메모를 추가·수정·삭제한 뒤 로그아웃을 확인합니다. `/data.json`에 메모가 없고 `/aleph.json`은 배포 커밋과 일치해야 합니다. 첫 화면 응답에는 `X-Content-Type-Options: nosniff`가 있어야 합니다.
 
-[AGENTS.md](AGENTS.md)의 제작 규칙을 따릅니다. 이후 로그인, 허용 경로, 원본 API 주소와 정책 규칙은 해당 단계의 계약에 맞춰 추가합니다. `src/decider.mjs`와 `src/detect.mjs`의 로컬 시험은 운영 심판의 결과가 아닙니다.
+`npm run bundle`은 실제 배포로 보낸 자체 점검과 현재 커밋을 `artifacts/submission.json`에 기록합니다. `bundle-notes.json`과 제출 JSON은 커밋하지 않습니다. 심판 점수는 ALEPH의 3단계 카드에서 확인합니다.
