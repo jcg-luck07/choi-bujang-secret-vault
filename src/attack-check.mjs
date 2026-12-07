@@ -1,4 +1,5 @@
-import { projectUrl, publishableKey } from '../public/auth-config.js';
+import { projectUrl } from '../public/auth-config.js';
+import { publishableKey } from './supabase-public.mjs';
 
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.

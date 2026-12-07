@@ -1,4 +1,4 @@
-import { projectUrl, publishableKey } from './auth-config.js';
+import { projectUrl } from './auth-config.js';
 
 const login = document.querySelector('#login');
 const vault = document.querySelector('#vault');
@@ -8,10 +8,33 @@ const editor = document.querySelector('#editor');
 const save = document.querySelector('#save-note');
 const cancel = document.querySelector('#cancel-edit');
 const logout = document.querySelector('#logout');
-const { auth } = window.supabase.createClient(projectUrl, publishableKey);
+const { auth } = window.supabase.createClient(projectUrl, 'auth-through-vercel', {
+  global: { fetch: fetchAuth },
+});
 let session;
 let editingId;
 let loadVersion = 0;
+
+function fetchAuth(input, options) {
+  const url = new URL(input);
+  let action;
+  if (url.origin === projectUrl && url.pathname === '/auth/v1/token') {
+    const grant = url.searchParams.get('grant_type');
+    if (grant === 'password') action = 'password';
+    if (grant === 'refresh_token') action = 'refresh';
+  }
+  if (url.origin === projectUrl && url.pathname === '/auth/v1/logout'
+      && url.searchParams.get('scope') === 'local') action = 'logout';
+  if (!action || options?.method !== 'POST') throw new Error('Unsupported auth request');
+
+  const headers = new Headers({ 'Content-Type': 'application/json' });
+  const authorization = new Headers(options.headers).get('Authorization');
+  if (action === 'logout' && authorization) headers.set('Authorization', authorization);
+  return fetch(`/api/auth?action=${action}`, {
+    method: 'POST', headers, body: options.body, signal: options.signal,
+    redirect: 'error', cache: 'no-store',
+  });
+}
 
 async function request(method = 'GET', id, payload) {
   const headers = { Authorization: `Bearer ${session.access_token}` };

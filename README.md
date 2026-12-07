@@ -7,7 +7,7 @@
 1. 학습용 Supabase에서 [3단계 SQL](supabase/stage-3-notes.sql)을 적용합니다. 기존 메모의 정렬 순서를 유지한 채 공개 API용 UUID 열을 추가합니다. RLS와 일반 역할의 직접 읽기 제한을 유지합니다.
 2. Supabase Authentication의 Users에서 실습용 A/B 계정을 만듭니다. 비밀번호는 공식 입력란에만 넣습니다. 로컬 작업 폴더의 `supabase/stage-4-owners.sql`에서 A/B 이메일을 확인한 뒤 SQL Editor에서 실행합니다. 이 파일은 가상 메모 문구를 포함하므로 Git에서 제외합니다. SQL은 기존 가상 메모 네 건을 A에게 연결하고 B의 가상 메모 한 건을 추가합니다.
 3. [4단계 RLS SQL](supabase/stage-4-rls.sql)을 적용한 DB에서 [5단계 권한 회수 SQL](supabase/stage-5-revoke-data-api.sql)을 검토한 뒤 SQL Editor에서 실행합니다. 출력에서 `anon`과 `authenticated`의 메모 테이블 권한이 모두 없고, 서버 역할에 SELECT·INSERT·UPDATE·DELETE가 남는지 적용 전후를 비교합니다.
-4. Vercel 서버에는 `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 설정합니다. 브라우저는 공개용 Project URL과 publishable key로 공식 Supabase SDK를 호출합니다. 서버 전용 키는 브라우저, Git, 로그, 제출 묶음에 넣지 않습니다.
+4. Vercel 서버에는 `SUPABASE_URL`과 `SUPABASE_SECRET_KEY`를 설정합니다. 공식 Supabase SDK의 로그인·갱신·로그아웃 요청은 `/api/auth`를 거칩니다. Supabase 공개 키는 서버 Auth 호출에만 사용하고 화면 파일에서 제외합니다. 서버 전용 키는 Vercel의 비밀 설정에 보관합니다.
 5. `npm ci` 후 `npm run build -- --local`로 정적 빌드를 확인합니다. Vercel 빌드는 `/aleph.json`을 만듭니다. 로그인과 API는 Vercel 배포에서 확인합니다.
 
 ## 요청 규격과 남은 과제
