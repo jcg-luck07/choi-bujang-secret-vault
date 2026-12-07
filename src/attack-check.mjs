@@ -3,7 +3,7 @@ import { projectUrl, publishableKey } from '../public/auth-config.js';
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -62,11 +62,17 @@ async function checkProtectedDeployment(app, config) {
       observed: home.ok && home.headers.get('x-content-type-options') === 'nosniff'
         ? '첫 화면 응답의 nosniff 헤더 확인' : `헤더 확인 실패 (HTTP ${home.status})` },
   ];
-  if (config.step === 4) {
+  if (config.step >= 4) {
     if (config.identityProvider.issuer !== `${projectUrl}/auth/v1`) {
       throw new Error('메모 Data API 확인 주소와 인증 발급자가 일치하지 않습니다.');
     }
-    const direct = await fetch(new URL('/rest/v1/vault_notes?select=note_id&limit=1', projectUrl), {
+    const expectedOriginUrl = `${projectUrl}/rest/v1/vault_notes`;
+    if (config.step === 5 && config.originalApiUrl !== expectedOriginUrl) {
+      throw new Error('원본 주소에 프로젝트의 메모 Data API 경로를 쿼리 없이 적어 주세요.');
+    }
+    const origin = new URL(config.originalApiUrl ?? expectedOriginUrl);
+    origin.search = 'select=note_id&limit=1';
+    const direct = await fetch(origin, {
       headers: { apikey: publishableKey }, redirect: 'error', signal: AbortSignal.timeout(10000),
     });
     checks.push({ attackId: 'anonymous_data_api_read', expected: '로그인 없는 공개 키로 Data API 직접 조회가 거부됨',
