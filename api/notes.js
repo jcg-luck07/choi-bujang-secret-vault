@@ -1,26 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { createClient } from '@supabase/supabase-js';
-import config from '../aleph.config.json' with { type: 'json' };
-import { createLoginVerifier } from '../src/verify-login.mjs';
+import { getResourceClients } from '../src/resource-access.mjs';
+import { noteMethods, notePathId, notesPath } from '../src/decider.mjs';
 
-const collection = '/api/notes';
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu;
 const columns = 'id:note_id,title,body:content';
-let clients;
-
-function getClients() {
-  if (!clients) {
-    const { SUPABASE_URL, SUPABASE_SECRET_KEY } = process.env;
-    if (!SUPABASE_SECRET_KEY || SUPABASE_URL?.replace(/\/$/u, '') !== new URL(config.identityProvider.issuer).origin) {
-      throw new Error('NOTES_UNAVAILABLE');
-    }
-    const database = createClient(SUPABASE_URL, SUPABASE_SECRET_KEY, {
-      auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-    });
-    clients = { database, verify: createLoginVerifier({ config, supabaseClient: database }) };
-  }
-  return clients;
-}
 
 function noteFields(body) {
   if (typeof body?.title !== 'string' || typeof body.body !== 'string') return null;
@@ -36,17 +19,17 @@ export default async function handler(request, response) {
   if (!authorization) return response.status(401).json({ error: 'LOGIN_REQUIRED' });
 
   try {
-    const { database, verify } = getClients();
+    const { database, verify } = getResourceClients();
     const actor = await verify(authorization);
     if (!actor) return response.status(401).json({ error: 'INVALID_LOGIN' });
 
     const url = new URL(request.url, 'https://notes.invalid');
-    const pathId = url.pathname.startsWith(`${collection}/`) ? url.pathname.slice(collection.length + 1) : null;
-    const id = pathId ?? request.query?.noteId ?? url.searchParams.get('noteId');
-    if (id !== null && (typeof id !== 'string' || !uuid.test(id))) {
-      return response.status(400).json({ error: 'INVALID_NOTE_ID' });
+    if (url.search) return response.status(400).json({ error: 'QUERY_NOT_ALLOWED' });
+    const id = notePathId(url.pathname);
+    if (url.pathname !== notesPath && (!id || !uuid.test(id))) {
+      return response.status(404).json({ error: 'NOTE_NOT_FOUND' });
     }
-    const allowed = id ? ['GET', 'PUT', 'DELETE'] : ['GET', 'POST'];
+    const allowed = id ? noteMethods : ['GET', 'POST'];
     if (!allowed.includes(request.method)) {
       response.setHeader('Allow', allowed.join(', '));
       return response.status(405).json({ error: 'METHOD_NOT_ALLOWED' });

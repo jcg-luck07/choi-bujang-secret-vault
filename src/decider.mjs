@@ -1,16 +1,47 @@
 // The class engine verifies identity, device and route before calling this policy.
-export const RULE_IDS = Object.freeze(['device_registered', 'step_up_required']);
+export const RULE_IDS = Object.freeze(['device_registered', 'step_up_required', 'resource_zone']);
+export const notesPath = '/api/notes';
+export const announcementsPath = '/api/announcements';
+export const noteMethods = Object.freeze(['GET', 'PUT', 'DELETE']);
+
+export function notePathId(path) {
+  if (typeof path !== 'string' || !path.startsWith(`${notesPath}/`)) return null;
+  const id = path.slice(notesPath.length + 1);
+  if (!id || /[/?#%\\\s]/u.test(id) || ['.', '..', 'export'].includes(id.toLowerCase())) return null;
+  return id;
+}
 
 export async function decide(request) {
-  const registered = request.deviceRegistered === true;
-  const needsStepUp = registered && hasCombinedAnomaly(request) && !hasVerifiedStepUp(request.stepUp);
+  if (request.deviceRegistered !== true) {
+    return decision(request, 'deny', 'device_not_registered', 'device_registered');
+  }
+  if (!isAllowedResource(request)) {
+    return decision(request, 'deny', 'route_not_allowed', 'resource_zone');
+  }
+  if (hasCombinedAnomaly(request) && !hasVerifiedStepUp(request.stepUp)) {
+    return decision(request, 'step_up', 'step_up_required', 'step_up_required');
+  }
+  return decision(request, 'allow', 'approved', 'resource_zone');
+}
+
+function decision(request, outcome, reasonCode, ruleId) {
   return {
     schema: 'aleph.decision.v1',
     requestId: request.requestId,
-    decision: !registered ? 'deny' : needsStepUp ? 'step_up' : 'allow',
-    reasonCode: !registered ? 'device_not_registered' : needsStepUp ? 'step_up_required' : 'approved',
-    ruleIds: needsStepUp ? [RULE_IDS[1]] : [RULE_IDS[0]],
+    decision: outcome,
+    reasonCode,
+    ruleIds: [ruleId],
   };
+}
+
+function isAllowedResource({ service, method, path, route, queryLength }) {
+  if (queryLength !== 0) return false;
+  if (service === 'notes') {
+    return noteMethods.includes(method) && route === `${method} ${notesPath}/:id`
+      && notePathId(path) !== null;
+  }
+  return service === 'announcements' && method === 'GET' && path === announcementsPath
+    && route === `GET ${announcementsPath}`;
 }
 
 function hasCombinedAnomaly({ signals, recentEvents }) {
