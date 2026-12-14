@@ -4,7 +4,7 @@ import { publishableKey } from './supabase-public.mjs';
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -68,7 +68,7 @@ async function checkProtectedDeployment(app, config) {
       throw new Error('메모 Data API 확인 주소와 인증 발급자가 일치하지 않습니다.');
     }
     const expectedOriginUrl = `${projectUrl}/rest/v1/vault_notes`;
-    if (config.step === 5 && config.originalApiUrl !== expectedOriginUrl) {
+    if (config.step >= 5 && config.originalApiUrl !== expectedOriginUrl) {
       throw new Error('원본 주소에 프로젝트의 메모 Data API 경로를 쿼리 없이 적어 주세요.');
     }
     const origin = new URL(config.originalApiUrl ?? expectedOriginUrl);

@@ -1,6 +1,13 @@
-# BYTE BACK 방어전 · 5단계 자료실
+# BYTE BACK 방어전 · 6단계 자료실
 
 1단계에서 공개했던 가상 메모는 2단계에 Supabase로 옮겼고, 3단계에서 Supabase Auth 로그인과 서버 인증을 연결했습니다. 4단계에서는 자기 메모만 다룰 수 있도록 제한했습니다. 5단계는 메모 테이블의 직접 Data API 권한을 회수해 브라우저의 모든 메모 요청을 Vercel 함수로 모읍니다.
+
+## 6단계 기기 등록 확인
+
+반 엔진이 신원과 경로를 확인한 뒤 전달하는 요청에서 `subjectId`는 가명 사용자 ID이고, `deviceRegistered`는 기기가 등록됐는지를 나타냅니다. 판정기는 등록 값이 정확히 `true`인 요청을 허용하고, 미등록이거나 값이 없으면 `device_not_registered`로 거부합니다. 요청 필드와 응답 형식은 [판정기 계약](docs/DECIDER_REQUEST.md)을 따릅니다.
+
+1. `npm run decider:test`를 실행합니다. 등록된 기기의 정상 요청은 `allow`, 미등록 기기의 가상 요청은 `deny`와 `device_not_registered`가 예상 결과입니다.
+2. 등록한 기기로 반 엔진이 연결된 자료실을 열어 정상 접속되는지 확인합니다. 로컬 명령의 결과는 가상 요청 점검이며, 반 엔진의 실제 기기 등록과 심판 판정은 별도로 확인합니다.
 
 ## 실행과 배포
 
@@ -23,4 +30,4 @@
 
 시크릿 창에서 로그인 전에는 자료가 표시되지 않고, 비로그인 메모 API는 401과 JSON 오류를 반환해야 합니다. A와 B로 각각 로그인해 자기 메모만 표시되고 자기 메모 추가·수정·삭제가 되는지 확인합니다. 상대 메모 조회·변경은 거부되어야 합니다. 직접 Data API 자체 점검은 세션 없이 공개 키만 사용합니다. `/aleph.json`은 배포 커밋과 일치해야 하고, 첫 화면 응답에는 `X-Content-Type-Options: nosniff`가 있어야 합니다.
 
-`npm run bundle`은 실제 배포로 보낸 자체 점검과 현재 커밋을 `artifacts/submission.json`에 기록합니다. `bundle-notes.json`과 제출 JSON은 커밋하지 않습니다. 심판 점수는 ALEPH의 5단계 카드에서 확인합니다.
+`npm run bundle`은 실제 배포로 보낸 자체 점검과 현재 커밋을 `artifacts/submission.json`에 기록합니다. `bundle-notes.json`과 제출 JSON은 커밋하지 않습니다. 심판 점수는 ALEPH의 6단계 카드에서 확인합니다.
