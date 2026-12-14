@@ -3,10 +3,15 @@ export const RULE_IDS = Object.freeze(['device_registered', 'step_up_required', 
 export const notesPath = '/api/notes';
 export const announcementsPath = '/api/announcements';
 export const noteMethods = Object.freeze(['GET', 'PUT', 'DELETE']);
+const engineNotesPath = '/notes';
 
 export function notePathId(path) {
-  if (typeof path !== 'string' || !path.startsWith(`${notesPath}/`)) return null;
-  const id = path.slice(notesPath.length + 1);
+  return singleNoteId(path, notesPath);
+}
+
+function singleNoteId(path, collection) {
+  if (typeof path !== 'string' || !path.startsWith(`${collection}/`)) return null;
+  const id = path.slice(collection.length + 1);
   if (!id || /[/?#%\\\s]/u.test(id) || ['.', '..', 'export'].includes(id.toLowerCase())) return null;
   return id;
 }
@@ -37,8 +42,8 @@ function decision(request, outcome, reasonCode, ruleId) {
 function isAllowedResource({ service, method, path, route, queryLength }) {
   if (queryLength !== 0) return false;
   if (service === 'notes') {
-    return noteMethods.includes(method) && route === `${method} ${notesPath}/:id`
-      && notePathId(path) !== null;
+    return noteMethods.includes(method) && [notesPath, engineNotesPath].some(collection =>
+      route === `${method} ${collection}/:id` && singleNoteId(path, collection) !== null);
   }
   return service === 'announcements' && method === 'GET' && path === announcementsPath
     && route === `GET ${announcementsPath}`;
