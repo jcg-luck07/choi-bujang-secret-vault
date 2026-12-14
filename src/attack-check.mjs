@@ -4,7 +4,7 @@ import { publishableKey } from './supabase-public.mjs';
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -63,7 +63,7 @@ async function checkProtectedDeployment(app, config) {
       observed: home.ok && home.headers.get('x-content-type-options') === 'nosniff'
         ? '첫 화면 응답의 nosniff 헤더 확인' : `헤더 확인 실패 (HTTP ${home.status})` },
   ];
-  if (config.step === 8) {
+  if (config.step >= 8) {
     const announcementWrite = await request('/api/announcements', { method: 'PUT' });
     const body = await announcementWrite.json().catch(() => null);
     checks.push({ attackId: 'announcement_write', expected: '반 공지 API는 쓰기 요청을 거부함',
