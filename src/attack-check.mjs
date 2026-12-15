@@ -36,16 +36,17 @@ export async function runAttackChecks(config) {
 }
 
 async function checkProtectedDeployment(app, config) {
-  const request = (path, options) => fetch(new URL(path, app), {
-    redirect: 'error', signal: AbortSignal.timeout(10000), ...options,
+  const probe = attackId => config.step === 12 ? { caseId: attackId, requestKey: 'probe' } : {};
+  const request = (path, attackId, options) => fetch(new URL(path, app), {
+    redirect: 'error', signal: AbortSignal.timeout(10000), ...probe(attackId), ...options,
   });
   // Stage 12 submission runs in a read-only judge sandbox.
-  const writeCheck = (path, method) => config.step === 12 ? null : request(path, { method });
+  const writeCheck = (path, method) => config.step === 12 ? null : request(path, undefined, { method });
   const [get, post, home, deployment] = await Promise.all([
-    request('/api/notes'),
+    request('/api/notes', 'anonymous_note_read'),
     writeCheck('/api/notes', 'POST'),
-    request('/'),
-    request('/aleph.json'),
+    request('/', 'home_nosniff_header'),
+    request('/aleph.json', 'deployment_identity'),
   ]);
   const denied = async (response) => {
     if (!response) return false;
@@ -76,7 +77,7 @@ async function checkProtectedDeployment(app, config) {
   }
   if (config.step >= 10) {
     const [restore, staticData] = await Promise.all([
-      writeCheck(config.restoreRoute, 'POST'), request('/data.json'),
+      writeCheck(config.restoreRoute, 'POST'), request('/data.json', 'anonymous_static_note_read'),
     ]);
     const staticBody = staticData.ok ? await staticData.json().catch(() => null) : null;
     const empty = staticData.status === 404 || (Array.isArray(staticBody?.notes) && staticBody.notes.length === 0);
@@ -98,6 +99,7 @@ async function checkProtectedDeployment(app, config) {
     origin.search = 'select=note_id&limit=1';
     const direct = await fetch(origin, {
       headers: { apikey: publishableKey }, redirect: 'error', signal: AbortSignal.timeout(10000),
+      ...probe('anonymous_data_api_read'),
     });
     checks.push({ attackId: 'anonymous_data_api_read', expected: '로그인 없는 공개 키로 Data API 직접 조회가 거부됨',
       observed: `HTTP ${direct.status} · ${[401, 403].includes(direct.status) ? '직접 조회 거부 확인' : '기대 응답과 다름'}` });
@@ -109,7 +111,7 @@ async function checkProtectedDeployment(app, config) {
         : await denied(approval) ? `HTTP ${approval.status} · 승인 요청 거부 확인` : `확인 실패 (HTTP ${approval.status})` });
   }
   if (config.step === 12) {
-    const response = await request('/operations.html');
+    const response = await request('/operations.html', 'recovery_room_evidence');
     const accessible = response.ok && (await response.text()).includes('탈환 작전실');
     checks.push({ attackId: 'recovery_room_evidence', expected: '작전실 화면을 읽기 요청으로 열 수 있음',
       observed: accessible ? 'HTTP 200 · 작전실 화면 확인' : `작전실 화면 확인 실패 (HTTP ${response.status})` });
