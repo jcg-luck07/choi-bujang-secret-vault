@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BYTE BACK | 탈환 작전실</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; color: #ecf4ff; background: #101a28; }
+    body { margin: 0; }
+    main { max-width: 1120px; margin: 0 auto; padding: 36px 20px 56px; }
+    a { color: #8ad8df; }
+    h1 { margin: 12px 0 24px; }
+    dl { display: grid; grid-template-columns: repeat(auto-fit,minmax(180px,1fr)); gap: 12px; }
+    dl div { padding: 14px; border: 1px solid #506680; border-radius: 8px; }
+    dt { color: #a8c1df; }
+    dd { margin: 6px 0 0; overflow-wrap: anywhere; }
+    button { font: inherit; padding: 8px 12px; }
+    section { overflow-x: auto; }
+    table { border-collapse: collapse; width: 100%; min-width: 850px; }
+    th, td { padding: 8px; border-bottom: 1px solid #506680; text-align: left; vertical-align: top; }
+    td:nth-child(6) { overflow-wrap: anywhere; }
+    .result { color: #b8e2df; }
+  </style>
+  <script type="module" src="/operations.js"></script>
+</head>
+<body>
+  <main>
+    <a href="/">내 자료실로 돌아가기</a>
+    <h1>탈환 작전실</h1>
+    <button id="refresh" type="button">다시 점검</button>
+    <p id="status" role="status">점검 결과를 불러오는 중입니다.</p>
+    <dl>
+      <div><dt>판정기 규칙</dt><dd id="rules">확인 중</dd></div>
+      <div><dt>가상 탐지 결과</dt><dd id="detection">확인 중</dd></div>
+      <div><dt>운영 권한 회수</dt><dd id="revocation">확인 중</dd></div>
+      <div><dt>안전 복구 버전</dt><dd id="recovery">확인 중</dd></div>
+      <div><dt>심판 시험</dt><dd id="official">확인 중</dd></div>
+    </dl>
+    <section aria-label="재점검 표" tabindex="0">
+      <table>
+        <thead><tr><th scope="col">단계</th><th scope="col">요청</th><th scope="col">예상</th><th scope="col">실제</th><th scope="col">출처</th><th scope="col">요청 ID</th><th scope="col">확인 시각 (UTC)</th></tr></thead>
+        <tbody id="results"></tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>
