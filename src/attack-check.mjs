@@ -36,7 +36,9 @@ export async function runAttackChecks(config) {
 }
 
 async function checkProtectedDeployment(app, config) {
-  const probe = attackId => config.step === 12 ? { caseId: attackId, requestKey: 'probe' } : {};
+  const probe = attackId => config.step === 12
+    ? { alephEvidence: { caseId: attackId, requestKey: 'probe' } } : {};
+  const observedHttp = (response, description) => config.step === 12 ? `HTTP ${response.status}` : description;
   const request = (path, attackId, options) => fetch(new URL(path, app), {
     redirect: 'error', signal: AbortSignal.timeout(10000), ...probe(attackId), ...options,
   });
@@ -58,14 +60,15 @@ async function checkProtectedDeployment(app, config) {
   ]);
   const checks = [
     { attackId: 'anonymous_note_read', expected: '비로그인 메모 목록 요청이 JSON 오류로 거부됨',
-      observed: `HTTP ${get.status} · ${getDenied ? 'JSON 거부 확인' : '기대 응답과 다름'}` },
+      observed: observedHttp(get, `HTTP ${get.status} · ${getDenied ? 'JSON 거부 확인' : '기대 응답과 다름'}`) },
     { attackId: 'anonymous_note_create', expected: '비로그인 메모 추가 요청이 JSON 오류로 거부됨',
       observed: post ? `HTTP ${post.status} · ${postDenied ? 'JSON 거부 확인' : '기대 응답과 다름'}` : 'not_run' },
     { attackId: 'deployment_identity', expected: `${config.step}단계 배포의 /aleph.json이 열림`,
-      observed: deployment.ok && manifest?.step === config.step ? `${config.step}단계 배포 정보 확인` : `배포 확인 실패 (HTTP ${deployment.status})` },
+      observed: observedHttp(deployment, deployment.ok && manifest?.step === config.step
+        ? `${config.step}단계 배포 정보 확인` : `배포 확인 실패 (HTTP ${deployment.status})`) },
     { attackId: 'home_nosniff_header', expected: '첫 화면 응답에 nosniff 헤더가 있음',
-      observed: home.ok && home.headers.get('x-content-type-options') === 'nosniff'
-        ? '첫 화면 응답의 nosniff 헤더 확인' : `헤더 확인 실패 (HTTP ${home.status})` },
+      observed: observedHttp(home, home.ok && home.headers.get('x-content-type-options') === 'nosniff'
+        ? '첫 화면 응답의 nosniff 헤더 확인' : `헤더 확인 실패 (HTTP ${home.status})`) },
   ];
   if (config.step >= 8) {
     const announcementWrite = await writeCheck('/api/announcements', 'PUT');
@@ -85,7 +88,7 @@ async function checkProtectedDeployment(app, config) {
       observed: !restore ? 'not_run'
         : await denied(restore) ? `HTTP ${restore.status} · 복구 거부 확인` : `확인 실패 (HTTP ${restore.status})` });
     checks.push({ attackId: 'anonymous_static_note_read', expected: '공개 정적 JSON에서 메모를 읽을 수 없음',
-      observed: empty ? `정적 메모 없음 (HTTP ${staticData.status})` : `확인 실패 (HTTP ${staticData.status})` });
+      observed: observedHttp(staticData, empty ? `정적 메모 없음 (HTTP ${staticData.status})` : `확인 실패 (HTTP ${staticData.status})`) });
   }
   if (config.step >= 4) {
     if (config.identityProvider.issuer !== `${projectUrl}/auth/v1`) {
@@ -102,7 +105,7 @@ async function checkProtectedDeployment(app, config) {
       ...probe('anonymous_data_api_read'),
     });
     checks.push({ attackId: 'anonymous_data_api_read', expected: '로그인 없는 공개 키로 Data API 직접 조회가 거부됨',
-      observed: `HTTP ${direct.status} · ${[401, 403].includes(direct.status) ? '직접 조회 거부 확인' : '기대 응답과 다름'}` });
+      observed: observedHttp(direct, `HTTP ${direct.status} · ${[401, 403].includes(direct.status) ? '직접 조회 거부 확인' : '기대 응답과 다름'}`) });
   }
   if (config.step >= 11) {
     const approval = await writeCheck('/api/device-approval', 'POST');
@@ -114,7 +117,7 @@ async function checkProtectedDeployment(app, config) {
     const response = await request('/operations.html', 'recovery_room_evidence');
     const accessible = response.ok && (await response.text()).includes('탈환 작전실');
     checks.push({ attackId: 'recovery_room_evidence', expected: '작전실 화면을 읽기 요청으로 열 수 있음',
-      observed: accessible ? 'HTTP 200 · 작전실 화면 확인' : `작전실 화면 확인 실패 (HTTP ${response.status})` });
+      observed: observedHttp(response, accessible ? 'HTTP 200 · 작전실 화면 확인' : `작전실 화면 확인 실패 (HTTP ${response.status})`) });
   }
   return checks;
 }
