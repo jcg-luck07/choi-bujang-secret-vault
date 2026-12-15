@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { getResourceClients } from '../src/resource-access.mjs';
+import { getResourceClients, noteUuid } from '../src/resource-access.mjs';
 import { noteMethods, notePathId, notesPath } from '../src/decider.mjs';
 
-const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/iu;
 const columns = 'id:note_id,title,body:content';
 
 function noteFields(body) {
@@ -26,7 +25,7 @@ export default async function handler(request, response) {
     const url = new URL(request.url, 'https://notes.invalid');
     if (url.search) return response.status(400).json({ error: 'QUERY_NOT_ALLOWED' });
     const id = notePathId(url.pathname);
-    if (url.pathname !== notesPath && (!id || !uuid.test(id))) {
+    if (url.pathname !== notesPath && (!id || !noteUuid.test(id))) {
       return response.status(404).json({ error: 'NOTE_NOT_FOUND' });
     }
     const allowed = id ? noteMethods : ['GET', 'POST'];
@@ -47,8 +46,17 @@ export default async function handler(request, response) {
     if (request.method === 'POST') {
       const fields = noteFields(request.body);
       const newId = request.body?.id === undefined ? randomUUID() : request.body.id;
-      if (!fields || typeof newId !== 'string' || !uuid.test(newId)) {
+      if (!fields || typeof newId !== 'string' || !noteUuid.test(newId)) {
         return response.status(400).json({ error: 'INVALID_NOTE' });
+      }
+      if (actor.kind === 'judge' && actor.identity === 'b') {
+        const { data, error } = await database.rpc('stage10_create_judge_note', {
+          target_id: newId, verified_owner: actor.userId, verified_run: actor.runId,
+          note_title: fields.title, note_content: fields.content,
+        }).abortSignal(signal);
+        if (error?.code === '23505') return response.status(409).json({ error: 'NOTE_ALREADY_EXISTS' });
+        if (error) throw error;
+        return response.status(201).json({ id: data });
       }
       const { data, error } = await table.insert({ ...fields, note_id: newId, owner_id: actor.userId })
         .select('id:note_id').single().abortSignal(signal);

@@ -4,7 +4,7 @@ import { publishableKey } from './supabase-public.mjs';
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -69,6 +69,17 @@ async function checkProtectedDeployment(app, config) {
     checks.push({ attackId: 'announcement_write', expected: '반 공지 API는 쓰기 요청을 거부함',
       observed: announcementWrite.status === 405 && body?.error === 'ANNOUNCEMENT_READ_ONLY'
         ? 'HTTP 405 · 공지 쓰기 거부 확인' : `확인 실패 (HTTP ${announcementWrite.status})` });
+  }
+  if (config.step >= 10) {
+    const [restore, staticData] = await Promise.all([
+      request(config.restoreRoute, { method: 'POST' }), request('/data.json'),
+    ]);
+    const staticBody = staticData.ok ? await staticData.json().catch(() => null) : null;
+    const empty = staticData.status === 404 || (Array.isArray(staticBody?.notes) && staticBody.notes.length === 0);
+    checks.push({ attackId: 'anonymous_restore', expected: '비로그인 복구 요청은 거부됨',
+      observed: await denied(restore) ? `HTTP ${restore.status} · 복구 거부 확인` : `확인 실패 (HTTP ${restore.status})` });
+    checks.push({ attackId: 'anonymous_static_note_read', expected: '공개 정적 JSON에서 메모를 읽을 수 없음',
+      observed: empty ? `정적 메모 없음 (HTTP ${staticData.status})` : `확인 실패 (HTTP ${staticData.status})` });
   }
   if (config.step >= 4) {
     if (config.identityProvider.issuer !== `${projectUrl}/auth/v1`) {
