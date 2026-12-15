@@ -1,4 +1,5 @@
 import { getResourceClients } from '../src/resource-access.mjs';
+import { isDeviceApproved } from '../src/device-approval.mjs';
 import { announcementsPath } from '../src/decider.mjs';
 
 const announcement = {
@@ -19,8 +20,12 @@ export default async function handler(request, response) {
   const authorization = request.headers.authorization;
   if (!authorization) return response.status(401).json({ error: 'LOGIN_REQUIRED' });
   try {
-    const { verify } = getResourceClients();
-    if (!await verify(authorization)) return response.status(401).json({ error: 'INVALID_LOGIN' });
+    const { database, verify } = getResourceClients();
+    const actor = await verify(authorization);
+    if (!actor) return response.status(401).json({ error: 'INVALID_LOGIN' });
+    if (!await isDeviceApproved(database, actor, request)) {
+      return response.status(403).json({ error: 'DEVICE_APPROVAL_REQUIRED' });
+    }
     return response.status(200).json(announcement);
   } catch {
     return response.status(503).json({ error: 'ANNOUNCEMENTS_UNAVAILABLE' });

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getResourceClients, noteUuid } from '../src/resource-access.mjs';
+import { isDeviceApproved } from '../src/device-approval.mjs';
 import { noteMethods, notePathId, notesPath } from '../src/decider.mjs';
 
 const columns = 'id:note_id,title,body:content';
@@ -21,6 +22,9 @@ export default async function handler(request, response) {
     const { database, verify } = getResourceClients();
     const actor = await verify(authorization);
     if (!actor) return response.status(401).json({ error: 'INVALID_LOGIN' });
+    if (!await isDeviceApproved(database, actor, request)) {
+      return response.status(403).json({ error: 'DEVICE_APPROVAL_REQUIRED' });
+    }
 
     const url = new URL(request.url, 'https://notes.invalid');
     if (url.search) return response.status(400).json({ error: 'QUERY_NOT_ALLOWED' });

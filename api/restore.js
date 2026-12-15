@@ -1,5 +1,6 @@
 import config from '../aleph.config.json' with { type: 'json' };
 import { getResourceClients, noteUuid } from '../src/resource-access.mjs';
+import { isDeviceApproved } from '../src/device-approval.mjs';
 
 export const practiceNoteId = 'bdc1bbe6-9bdd-4871-9af0-c716cba51961';
 
@@ -21,6 +22,9 @@ export default async function handler(request, response) {
     if (!actor) return response.status(401).json({ error: 'INVALID_LOGIN' });
     if (actor.kind === 'judge' && actor.identity !== 'b') {
       return response.status(403).json({ error: 'RESTORE_NOT_ALLOWED' });
+    }
+    if (!await isDeviceApproved(database, actor, request)) {
+      return response.status(403).json({ error: 'DEVICE_APPROVAL_REQUIRED' });
     }
 
     const id = request.body?.id ?? request.body?.noteId ?? practiceNoteId;

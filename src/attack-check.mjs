@@ -4,7 +4,7 @@ import { publishableKey } from './supabase-public.mjs';
 // The student changes this check as each stage adds an attack to the same app.
 // Never return tokens, private keys, real names, or note bodies.
 export async function runAttackChecks(config) {
-  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+  if (![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].includes(config.step)) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -96,6 +96,11 @@ async function checkProtectedDeployment(app, config) {
     });
     checks.push({ attackId: 'anonymous_data_api_read', expected: '로그인 없는 공개 키로 Data API 직접 조회가 거부됨',
       observed: `HTTP ${direct.status} · ${[401, 403].includes(direct.status) ? '직접 조회 거부 확인' : '기대 응답과 다름'}` });
+  }
+  if (config.step >= 11) {
+    const approval = await request('/api/device-approval', { method: 'POST' });
+    checks.push({ attackId: 'anonymous_device_approval', expected: '비로그인 기기 승인 요청은 거부됨',
+      observed: await denied(approval) ? `HTTP ${approval.status} · 승인 요청 거부 확인` : `확인 실패 (HTTP ${approval.status})` });
   }
   return checks;
 }

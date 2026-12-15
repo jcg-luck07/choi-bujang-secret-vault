@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>BYTE BACK | 내 자료실</title>
+  <meta name="theme-color" content="#101a28">
+  <link rel="manifest" href="/manifest.webmanifest">
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; }
     body { margin: 0; min-height: 100vh; background: #101a28; color: #ecf4ff; }
@@ -26,16 +28,22 @@
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 4단계 내 메모</div>
+    <div class="eyebrow">BYTE BACK · 11단계 접속 앱</div>
     <h1>내 자료실</h1>
+    <p>웹앱을 설치해도 기기 승인은 별도로 필요합니다. 오프라인에서는 메모를 열 수 없습니다.</p>
     <form id="login" hidden>
       <label>이메일 <input name="email" type="email" autocomplete="username" required></label>
       <label>비밀번호 <input name="password" type="password" autocomplete="current-password" required></label>
       <button type="submit">로그인</button>
     </form>
     <p id="status" role="status" aria-live="polite">로그인 상태를 확인하는 중입니다.</p>
+    <section id="device-approval" aria-label="기기 승인" hidden>
+      <p id="device-status" role="status" aria-live="polite">기기 승인 상태를 확인하는 중입니다.</p>
+      <button id="request-device" type="button">기기 승인 요청</button>
+      <button id="check-device" type="button">승인 상태 확인</button>
+    </section>
+    <button id="logout" type="button" hidden>로그아웃</button>
     <section id="vault" aria-label="가상 메모" hidden>
-      <button id="logout" type="button">로그아웃</button>
       <form id="editor">
         <label>제목 <input name="title" maxlength="120" required></label>
         <label>본문 <textarea name="body" maxlength="4000" rows="4" required></textarea></label>
